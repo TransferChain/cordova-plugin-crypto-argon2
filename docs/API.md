@@ -38,6 +38,9 @@ argon2kt; retain applicable dependency notices when distributing it.
 
 ## Errors and lifecycle
 
+derive rejects with `INVALID_RESULT` when the native side answers with anything but
+the requested number of bytes. There is no partial or repaired result.
+
 Handle rejected promises or failure callbacks explicitly. Do not substitute
 plaintext, predictable keys or weaker algorithms after failure. Keep caller
 buffers valid until async work completes, and wipe only buffers you own.

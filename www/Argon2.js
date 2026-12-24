@@ -110,7 +110,22 @@ module.exports = {
 
     return new Promise((resolve, reject) => {
       exec(
-        (data) => resolve(new Uint8Array(data)),
+        // Anything but the requested key length would become an empty or
+        // zero-filled array that looks like a key.
+        (data) => {
+          if (!(data instanceof ArrayBuffer) || data.byteLength !== keyLength) {
+            if (data instanceof ArrayBuffer) new Uint8Array(data).fill(0)
+
+            reject({
+              name: 'OperationError',
+              code: 'INVALID_RESULT',
+              message: 'Invalid native Argon2 output.'
+            })
+            return
+          }
+
+          resolve(new Uint8Array(data))
+        },
         reject,
         'Argon2',
         'derive',
