@@ -5,7 +5,6 @@ android {
     externalNativeBuild {
         cmake {
             path new File(pluginSource, 'src/android/native/CMakeLists.txt')
-            version '3.22.1'
         }
     }
     packagingOptions {

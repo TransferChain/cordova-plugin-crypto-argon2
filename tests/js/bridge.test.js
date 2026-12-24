@@ -77,3 +77,97 @@ for (const [slug, name] of [['argon2', 'Argon2']]) {
     }
   })
 }
+
+const synthetic = (changes) => ({
+  password: 'synthetic',
+  salt: new Uint8Array(16),
+  variant: 'argon2id',
+  time: 2,
+  memoryCost: 64,
+  parallelization: 1,
+  keyLength: 32,
+  ...changes
+})
+
+test('Argon2 sends only the visible salt range and leaves the input unchanged', async () => {
+  const backing = Uint8Array.from({ length: 12 }, (_, index) => index),
+    plugin = bridge(
+      'argon2',
+      'Argon2',
+      (success, _reject, _service, _action, args) => {
+        assert.deepEqual([...new Uint8Array(args[1])], [2, 3, 4, 5, 6, 7, 8, 9])
+        success(new ArrayBuffer(32))
+      }
+    )
+
+  await plugin.derive(synthetic({ salt: backing.subarray(2, 10) }))
+  assert.deepEqual(
+    [...backing],
+    Array.from({ length: 12 }, (_, index) => index)
+  )
+})
+
+test('Argon2 checks the salt limits and memory type before native', async () => {
+  const plugin = bridge('argon2', 'Argon2', () =>
+    assert.fail('Unexpected native call')
+  )
+
+  for (const salt of [
+    undefined,
+    null,
+    new Uint8Array(7),
+    new Uint8Array(1025),
+    new Uint8Array(new SharedArrayBuffer(16))
+  ])
+    await assert.rejects(plugin.derive(synthetic({ salt })), invalid)
+})
+
+test('Argon2 native errors keep their code and are not retried', async () => {
+  const error = { name: 'ArgumentError', code: 'INVALID_ARGUMENT' }
+
+  let calls = 0
+
+  const plugin = bridge(
+    'argon2',
+    'Argon2',
+    (_success, reject, _service, _action, args) => {
+      calls++
+      // Native owns the cost limits; the bridge must not lower them silently.
+      assert.equal(args[0].memoryCost, 999999)
+      reject(error)
+    }
+  )
+
+  await assert.rejects(
+    plugin.derive(synthetic({ memoryCost: 999999 })),
+    (actual) => {
+      assert.equal(actual, error)
+      return true
+    }
+  )
+  assert.equal(calls, 1)
+})
+
+test('Argon2 rejects native output of a wrong type or length', async () => {
+  const short = new Uint8Array(31).fill(7)
+
+  for (const output of [
+    undefined,
+    null,
+    32,
+    'text',
+    new Uint8Array(32),
+    new ArrayBuffer(0),
+    new ArrayBuffer(33),
+    short.buffer
+  ]) {
+    const plugin = bridge('argon2', 'Argon2', (success) => success(output))
+
+    await assert.rejects(plugin.derive(synthetic()), {
+      name: 'OperationError',
+      code: 'INVALID_RESULT'
+    })
+  }
+
+  assert.ok(short.every((value) => value === 0))
+})

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
-        id="cordova-plugin-crypto-argon2" version="1.0.0">
+        id="cordova-plugin-crypto-argon2" version="1.0.1">
     <name>Argon2</name>
     <description>Native Argon2 operations for Android and iOS.</description>
     <license>MIT</license>
@@ -25,19 +25,20 @@
         </config-file>
         <source-file src="src/ios/Argon2.swift" />
         <header-file src="src/ios/vendor/argon2/include/argon2.h" target-dir="vendor/argon2/include" />
-        <source-file src="src/ios/vendor/argon2/src/argon2.c" target-dir="vendor/argon2/src" />
-        <source-file src="src/ios/vendor/argon2/src/core.c" target-dir="vendor/argon2/src" />
+        <source-file src="src/ios/vendor/argon2/src/argon2.c" target-dir="vendor/argon2/src" compiler-flags="-I\&quot;$(SRCROOT)/$(TARGET_NAME)/Plugins/cordova-plugin-crypto-argon2/vendor/argon2/include\&quot;" />
+        <source-file src="src/ios/vendor/argon2/src/core.c" target-dir="vendor/argon2/src" compiler-flags="-I\&quot;$(SRCROOT)/$(TARGET_NAME)/Plugins/cordova-plugin-crypto-argon2/vendor/argon2/include\&quot;" />
         <header-file src="src/ios/vendor/argon2/src/core.h" target-dir="vendor/argon2/src" />
-        <source-file src="src/ios/vendor/argon2/src/encoding.c" target-dir="vendor/argon2/src" />
+        <source-file src="src/ios/vendor/argon2/src/encoding.c" target-dir="vendor/argon2/src" compiler-flags="-I\&quot;$(SRCROOT)/$(TARGET_NAME)/Plugins/cordova-plugin-crypto-argon2/vendor/argon2/include\&quot;" />
         <header-file src="src/ios/vendor/argon2/src/encoding.h" target-dir="vendor/argon2/src" />
-        <source-file src="src/ios/vendor/argon2/src/ref.c" target-dir="vendor/argon2/src" />
-        <source-file src="src/ios/vendor/argon2/src/thread.c" target-dir="vendor/argon2/src" />
+        <source-file src="src/ios/vendor/argon2/src/ref.c" target-dir="vendor/argon2/src" compiler-flags="-I\&quot;$(SRCROOT)/$(TARGET_NAME)/Plugins/cordova-plugin-crypto-argon2/vendor/argon2/include\&quot;" />
+        <source-file src="src/ios/vendor/argon2/src/thread.c" target-dir="vendor/argon2/src" compiler-flags="-I\&quot;$(SRCROOT)/$(TARGET_NAME)/Plugins/cordova-plugin-crypto-argon2/vendor/argon2/include\&quot;" />
         <header-file src="src/ios/vendor/argon2/src/thread.h" target-dir="vendor/argon2/src" />
-        <source-file src="src/ios/vendor/argon2/src/blake2/blake2b.c" target-dir="vendor/argon2/src/blake2" />
+        <source-file src="src/ios/vendor/argon2/src/blake2/blake2b.c" target-dir="vendor/argon2/src/blake2" compiler-flags="-I\&quot;$(SRCROOT)/$(TARGET_NAME)/Plugins/cordova-plugin-crypto-argon2/vendor/argon2/include\&quot;" />
         <header-file src="src/ios/vendor/argon2/src/blake2/blake2.h" target-dir="vendor/argon2/src/blake2" />
         <header-file src="src/ios/vendor/argon2/src/blake2/blake2-impl.h" target-dir="vendor/argon2/src/blake2" />
         <header-file src="src/ios/vendor/argon2/src/blake2/blamka-round-ref.h" target-dir="vendor/argon2/src/blake2" />
         <header-file src="src/ios/vendor/argon2/src/argon2.h" target-dir="vendor/argon2/src" />
         <header-file src="src/ios/TCArgon2Bridge.h" type="BridgingHeader" />
+        <hook type="after_prepare" src="scripts/ios-header-search.js" />
     </platform>
 </plugin>

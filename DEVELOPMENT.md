@@ -1,21 +1,21 @@
-# TransferChain Argon2 — geliştirici kılavuzu
+# TransferChain Argon2 — developer guide
 
-**Sürüm:** 1.0.0. Argon2i, Argon2d ve Argon2id ile raw anahtar türetir. Argon2
-sürümü **1.3 / 0x13** olarak sabittir. PHC string üretmez; pepper veya
-associated-data parametresi sunmaz. [Kurulum ve kullanım](README.md).
+**Version:** 1.0.0. Derives raw keys with Argon2i, Argon2d and Argon2id. Argon2
+version is fixed at **1.3 / 0x13**. Does not produce PHC strings or expose
+pepper or associated-data parameters. [Installation and usage](README.md).
 
-## Kaynak haritası
+## Source map
 
-| Dosya                                       | Sorumluluk                                         |
+| File                                        | Responsibility                                     |
 | ------------------------------------------- | -------------------------------------------------- |
-| [www/Argon2.js](www/Argon2.js)              | Unicode doğrulama ve binary salt                   |
-| [Android](src/android/Argon2.java)          | argon2kt Java API, yamalı JNI, çağrıya özel buffer |
-| [iOS Swift](src/ios/Argon2.swift)           | Parametre kontrolü, bağımsız C context, GCD        |
-| [Bridging header](src/ios/TCArgon2Bridge.h) | Swift → reference C erişimi                        |
-| [Reference C](src/ios/vendor/argon2/)       | Sürümlenen portable Argon2 kaynakları              |
-| [plugin.xml](plugin.xml)                    | Maven sürümü, derlenen C kaynakları ve kayıt       |
+| [www/Argon2.js](www/Argon2.js)              | Unicode validation and binary salt                 |
+| [Android](src/android/Argon2.java)          | argon2kt Java API, patched JNI, per-call buffers   |
+| [iOS Swift](src/ios/Argon2.swift)           | Parameter validation, independent C context, GCD   |
+| [Bridging header](src/ios/TCArgon2Bridge.h) | Swift → reference C access                         |
+| [Reference C](src/ios/vendor/argon2)        | Versioned portable Argon2 sources                  |
+| [plugin.xml](plugin.xml)                    | Maven version, compiled C sources and registration |
 
-## API ve parametreler
+## API and parameters
 
 ```js
 let key
@@ -30,107 +30,120 @@ try {
 }
 ```
 
-Örnek deviceready sonrasında çalışır. Girdi ve consumer fonksiyonları çağıran
-tarafından sağlanır; sahip olunan secret bufferlar işlem bitince temizlenir.
-Ayrıntılar: [API](docs/API.md).
+The example runs after deviceready. Inputs and consumer functions are supplied
+by the caller; owned secret buffers are cleared when the operation finishes.
+Details: [API](docs/API.md).
 
-Bu değerler sözleşme örneğidir. Mobil cihaz gecikmesi/bellek bütçesi ölçülmeden
-üretim politikası olarak kabul edilmemelidir.
+These values illustrate the contract. Do not adopt them as production policy
+without measuring mobile-device latency and memory budgets.
 
-| Parametre       | Sözleşme                                              |
-| --------------- | ----------------------------------------------------- |
-| variant         | Zorunlu: argon2i, argon2d, argon2id                   |
-| password        | String; en fazla 1024 UTF-16 code unit; boş olabilir  |
-| salt            | Uint8Array/ArrayBuffer; 8–1024 byte                   |
-| time            | Integer; 1–10 geçiş                                   |
-| memoryCost      | Integer **KiB**; 8 × parallelization ile 65.536 arası |
-| parallelization | Integer; 1–4 mantıksal lane                           |
-| keyLength       | Integer **byte**; 4–1024                              |
-| Sonuç           | Promise<Uint8Array>; keyLength byte                   |
+| Parameter       | Contract                                             |
+| --------------- | ---------------------------------------------------- |
+| variant         | Required: argon2i, argon2d, argon2id                 |
+| password        | String; at most 1024 UTF-16 code units; may be empty |
+| salt            | Uint8Array/ArrayBuffer; 8–1024 bytes                 |
+| time            | Integer; 1–10 passes                                 |
+| memoryCost      | Integer **KiB**; from 8 × parallelization to 65,536  |
+| parallelization | Integer; 1–4 logical lanes                           |
+| keyLength       | Integer **bytes**; 4–1024                            |
+| Result          | Promise<Uint8Array>; keyLength bytes                 |
 
-Bütün maliyet alanları zorunludur; varsayılan veya sessiz clamp yoktur. Parola
-UTF-8 olarak işlenir, normalize/trim edilmez; tek surrogate reddedilir. Salt ve
-bütün parametreler saklanan veriyle birlikte sürümlenmelidir.
+All cost fields are mandatory; no defaults or silent clamping. Passwords are
+processed as UTF-8, without normalization/trimming; lone surrogates are
+rejected. Version the salt and all parameters with stored data.
 
-Lane sayısı JS kuyruğunun veya OS toplam thread sayısının yerine geçmez. Argon2
-memory block yuvarlaması uygulanabilir; saklanan parametreyi yuvarlanmış tahsis
-boyutuyla sessizce değiştirmeyin.
+Lane count does not represent the JS queue or the OS total thread count. Argon2
+memory-block rounding may apply; do not silently replace stored parameters with
+the rounded allocation size.
 
 ## Android: argon2kt
 
-plugin.xml, com.lambdapioneer.argon2kt:argon2kt:1.6.0 bağımlılığını sabitler.
-Java kodu variant değerini Argon2Mode'a çevirir ve Argon2Version.V13 kullanır.
-Password/salt direct ByteBuffer'a kopyalanır; sonuç rawHashAsByteArray ile
-alınır. İş bittiğinde input buffer'ları, raw hash ve encoded output buffer'ları
-silinir.
+plugin.xml pins com.lambdapioneer.argon2kt:argon2kt:1.6.0. Java maps variant to
+Argon2Mode and uses Argon2Version.V13. Password/salt are copied into direct
+ByteBuffers; the result is obtained with rawHashAsByteArray. Input buffers, raw
+hash and encoded output buffers are wiped after the work finishes.
 
-Bouncy Castle kullanılmaz. argon2kt yükseltirken sadece Maven sürümünü
-değiştirmek yeterli değildir: JNI ABI'leri, direct buffer davranışı, native
-allocation ömrü ve 16 KiB ELF hizalaması kontrol edilmelidir.
+Bouncy Castle is not used. Upgrading argon2kt requires more than changing the
+Maven version: check JNI ABIs, direct-buffer behavior, native allocation
+lifetimes and 16 KiB ELF alignment.
 
-### Projeye ait JNI düzeltmesi
+### Project JNI correction
 
-[src/android/native/Argon2Jni.cpp](src/android/native/Argon2Jni.cpp), upstream
-JNI sembollerini korur. Sonuçlar malloc/NewDirectByteBuffer yerine JVM
-sahipliğinde ByteBuffer.allocateDirect ile ayrılır. Java finally bu buffer'ları
-sıfırlar; allocation geri kazanımı JVM yaşam döngüsündedir, anında free
-garantisi değildir. JNI class/field araması çağrıya özeldir; thread'ler arasında
-local JNI referansı saklanmaz. C hata yolları ayrılmış çıktı buffer'larını
-sıfırlar.
+[src/android/native/Argon2Jni.cpp](src/android/native/Argon2Jni.cpp) preserves
+upstream JNI symbols. Results are allocated using JVM-owned
+ByteBuffer.allocateDirect instead of malloc/NewDirectByteBuffer. Java finally
+wipes these buffers; allocation reclamation belongs to the JVM lifecycle and is
+not an immediate free guarantee. JNI class/field lookups are per-call; local JNI
+references are not retained across threads. C error paths wipe allocated output
+buffers.
 
-Java Argon2Kt SoLoaderShim ile libtransferchain_argon2 yükler.
-[argon2.gradle](src/android/argon2.gradle) CMake hedefini bağlar ve upstream
-libargon2jni/libargon2native kopyalarını APK'dan çıkarır. Maven 1.6.0
-Java/Kotlin arayüzü korunur. CMake, iOS ile aynı sabitlenmiş reference C
-kaynağını derler; O2, stack protector, RELRO/NOW ve 16 KiB ELF hizalaması
-kullanır. Dört Android ABI'si derlenir. JNI MIT lisansı native/LICENSE.argon2kt
-içindedir.
+Java Argon2Kt loads libtransferchain_argon2 through SoLoaderShim.
+[argon2.gradle](src/android/argon2.gradle) connects the CMake target and removes
+upstream libargon2jni/libargon2native copies from the APK. The Maven 1.6.0
+Java/Kotlin interface is preserved. CMake compiles the same pinned reference C
+source as iOS, using O2, stack protector, RELRO/NOW and 16 KiB ELF alignment.
+All four Android ABIs are compiled. The JNI MIT license is in
+native/LICENSE.argon2kt.
 
-Bu dosyalar değiştirilirse -Xcheck:jni host testi, üç variant vektörleri,
-paralel çağrı testi, Android APK içeriği ve sanitizer kontrolleri birlikte
-çalıştırılmalıdır. JVM/sağlayıcı iç kopyalarının tümünü sıfırladığımız iddia
-edilmez.
+If these files change, run the -Xcheck:jni host test, all three variant vectors,
+parallel-call test, Android APK content checks and sanitizer checks together. No
+claim is made that all JVM/provider internal copies are wiped.
 
 ## iOS: Swift + reference C
 
-Portable reference C uygulaması kullanılır; SIMD/CLI derlenmez. Swift
-TCArgon2Bridge.h üzerinden C API'ye erişir. plugin.xml derlenecek C dosyalarının
-tam listesidir. Yeni source eklerken yalnızca dosyayı kopyalamak yeterli
-değildir.
+Uses the portable reference C implementation; SIMD/CLI is not compiled. Swift
+accesses the C API through TCArgon2Bridge.h. plugin.xml contains the complete
+list of compiled C files. Merely copying a new source file is insufficient.
 
-Kaynak provenance:
+Source provenance:
 
-| Kaynak      | Sabitlenen kimlik                                         |
+| Source      | Pinned identity                                           |
 | ----------- | --------------------------------------------------------- |
 | argon2kt    | 1.6.0; commit 226d943ad1c6344a049c08a437e09688ceb07929    |
 | Reference C | 20190702; commit 62358ba2123abd17fccf2a108a301d4b52c01a7c |
 
-iOS vendor klasöründeki LICENSE ve SHA256SUMS korunur. Yerel src/argon2.h
-forwarding header'ı copied/linked Cordova kurulumunda include çözümü içindir.
+Preserve LICENSE and SHA256SUMS in the iOS vendor directory. The local
+src/argon2.h forwarding header supports quoted includes. The vendored Blake2
+headers also use `<argon2.h>`; all six reference C source registrations therefore
+carry an explicit per-file include directory in plugin.xml. It expands from
+`$(SRCROOT)/$(TARGET_NAME)/Plugins/cordova-plugin-crypto-argon2/vendor/argon2/include`
+in Cordova's standard iOS target layout, including paths containing spaces.
+Refresh the plugin through Cordova after changing these flags. Do not patch
+vendored headers or rely on a machine-specific global HEADER_SEARCH_PATHS override.
 
-## Thread, bellek ve hata sözleşmesi
+The Swift bridging header (src/ios/TCArgon2Bridge.h) is compiled outside those
+per-file flags and includes `vendor/argon2/include/argon2.h`. The iOS
+`after_prepare` hook [scripts/ios-header-search.js](scripts/ios-header-search.js)
+therefore writes the same include directory into HEADER_SEARCH_PATHS of the app
+target configurations in the generated Xcode project, so a freshly created iOS
+project compiles without a command-line `HEADER_SEARCH_PATHS` override (that
+override would also reach every Pod). The hook is idempotent and fails when the
+target cannot be found or already sets its own HEADER_SEARCH_PATHS. Its test is
+[tests/js/ios-header-search.test.js](tests/js/ios-header-search.test.js).
 
-Android Cordova thread pool, iOS background çalışma katmanı kullanılır. Global
-BUSY guard yoktur; bağımsız çağrılar paralel çalışabilir. Çağıran eşzamanlı iş
-sayısını ve toplam bellek bütçesini sınırlar. Gerçek C hesaplaması başladıktan
-sonra JS Promise'ini bırakmak hesaplamayı iptal etmez. Bellek bütçesi memoryCost
-dışında transport/sonuç buffer'larını ve başka plugin işlemlerini de
-içermelidir.
+## Thread, memory and error contract
 
-Native hata kodları INVALID_ARGUMENT, RESOURCE_LIMIT, OPERATION_FAILED; Android
-native yükleme sorunu NATIVE_UNAVAILABLE olabilir. Sonuç/parola içeriğini
-loglamayın.
+Android uses the Cordova thread pool; iOS uses background execution. There is no
+global BUSY guard; independent calls may run concurrently. The caller limits
+concurrent jobs and the total memory budget. Dropping a JS Promise after actual
+C computation has started does not cancel computation. The memory budget must
+include transport/result buffers and other plugin operations in addition to
+memoryCost.
 
-## Geliştirme ve doğrulama
+Native error codes are INVALID_ARGUMENT, RESOURCE_LIMIT, OPERATION_FAILED;
+Android native loading problems may produce NATIVE_UNAVAILABLE. Do not log
+result/password contents.
 
-Yeni variant veya parametre eklerken üç katmanı birlikte değiştirin: www
-metadata sözleşmesi, Java/Swift sınırları, host ve platform test vektörleri.
-Örneğin memoryCost tavanını artırmak sadece sayı değişikliği değildir; eşzamanlı
-işlem ve düşük bellek cihaz politikası yeniden ölçülmelidir.
+## Development and verification
 
-[Bridge testleri](tests/js/bridge.test.js),
-[Java testleri](tests/native/Argon2Tests.java) ve
-[C referansı](tests/reference/argon2-reference.c) plugin içinde bulunur. Üç
-variant, Unicode, maliyet sınırları ve paralel çağrı izolasyonu korunmalıdır.
-[Test kurulumu](docs/TESTING.md) native harness gereksinimlerini açıklar; host
-sonuçları cihaz bellek profilinin yerine geçmez.
+When adding a variant or parameter, change all three layers together: the www
+metadata contract, Java/Swift bounds, and host/platform vectors. For example,
+increasing the memoryCost ceiling is more than a number change; concurrency and
+low-memory device policy must be measured again.
+
+[Bridge tests](tests/js/bridge.test.js),
+[Java tests](tests/native/Argon2Tests.java) and
+[C reference](tests/reference/argon2-reference.c) are included in the plugin.
+Preserve all three variants, Unicode, cost limits and concurrent-call isolation.
+[Test setup](docs/TESTING.md) explains native harness requirements; host results
+do not replace device memory profiling.

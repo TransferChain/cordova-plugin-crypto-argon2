@@ -1,6 +1,6 @@
 {
   "name": "cordova-plugin-crypto-argon2",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "TransferChain native Argon2 for Android and iOS",
   "license": "MIT",
